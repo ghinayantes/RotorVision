@@ -59,12 +59,23 @@ try:
         cv2.imshow("Peta tepi", binary)
 
         key = cv2.waitKey(1) & 0xFF
+        if key == ord("d"):
+            cs, _ = cv2.findContours(binary, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+            for c in sorted(cs, key=cv2.contourArea, reverse=True)[:4]:
+                hull = cv2.convexHull(c)
+                n = len(cv2.approxPolyDP(hull, 0.03 * cv2.arcLength(hull, True), True))
+                print(f"luas={cv2.contourArea(c) / binary.size:.1%}  titik={n}")
+            print("---")
+            cv2.imwrite("debug_edges.png", binary)
+            cv2.imwrite("debug_frame.png", out)
         if key in (ord("q"), 27):
             break
         if key == ord("m"):
             method_idx = (method_idx + 1) % len(names)
         if cv2.getWindowProperty(config.WINDOW, cv2.WND_PROP_VISIBLE) < 1:
             break
+
+        
 finally:
     cam.release()
     cv2.destroyAllWindows()

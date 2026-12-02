@@ -1,4 +1,6 @@
+"""Pembungkus webcam."""
 import cv2
+
 from . import config
 
 
@@ -8,11 +10,14 @@ class Camera:
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
         if not self.cap.isOpened():
-            raise RuntimeError("Kamera tidak bisa dibuka.")
+            raise RuntimeError("Kamera tidak bisa dibuka. Cek izin kamera atau ganti CAM_INDEX.")
 
     def read(self):
+        """Ambil satu frame BGR yang sudah di-mirror. None kalau gagal."""
         ok, frame = self.cap.read()
-        return cv2.flip(frame, 1) if ok else None
+        if not ok:
+            return None
+        return cv2.flip(frame, 1)
 
     def release(self):
         self.cap.release()

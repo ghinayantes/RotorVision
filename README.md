@@ -30,6 +30,37 @@ python main.py
 Slider **Threshold** di jendela utama mengatur sensitivitas tepi.
 Di Mac, beri izin kamera untuk Terminal/IDE di System Settings > Privacy & Security > Camera.
 
+## Eksperimen
+
+Bandingkan semua metode pada gambar statis:
+
+```
+python experiments/make_test_images.py   # buat gambar uji (sekali)
+python experiments/compare.py            # semua gambar di assets/
+python experiments/compare.py foto.jpg   # gambar tertentu
+```
+
+Gambar uji:
+
+| Gambar | Isi | Menguji |
+|---|---|---|
+| `isoluminant.png` | merah, hijau, abu-abu dengan kecerahan sama | batas yang hilang di grayscale |
+| `isoluminant_noisy.png` | sama, ditambah noise | ketahanan terhadap noise |
+| `paper.png` | kertas putih di atas meja cokelat | kasus normal |
+
+`compare.py` mencatat per metode:
+
+- **piksel_tepi**: jumlah piksel dengan kekuatan tepi ≥ threshold
+- **ms**: median waktu deteksi
+- **recall**: bagian batas asli yang ditemukan
+- **presisi**: bagian tepi yang benar-benar berada di batas asli
+
+Recall dan presisi memakai kunci jawaban di `assets/gt/` (toleransi 2 piksel), jadi
+hanya muncul untuk gambar uji sintetis. Threshold diambil dari `DEFAULT_THRESH` di
+`rotoredge/config.py`.
+
+Hasil tersimpan di `docs/results.csv` dan `docs/compare_<nama>.png`.
+
 ## Struktur
 
 ```
@@ -43,12 +74,14 @@ rotoredge/
     sobel_channel.py   pembanding: Sobel per kanal B, G, R
     rotor.py           metode rotor (belum diimplementasi)
   ui/                  panel status, pipeline, pixel inspector (menyusul)
-experiments/           skrip uji pada gambar statis dan benchmark (menyusul)
-assets/                gambar uji
-docs/                  gambar untuk makalah
+experiments/
+  make_test_images.py  pembuat gambar uji sintetis
+  compare.py           pembanding metode (tabel + gambar)
+assets/                gambar uji; gt/ berisi kunci jawaban batas
+docs/                  hasil eksperimen untuk makalah
 ```
 
 ## Menambah metode baru
 
 Buat `rotoredge/detectors/<nama>.py` berisi `detect(frame_bgr) -> peta tepi uint8`,
-lalu daftarkan di `rotoredge/detectors/__init__.py`. Tombol `m` otomatis mengenalinya.
+lalu daftarkan di `rotoredge/detectors/__init__.py`. Tombol `m` dan `compare.py` otomatis mengenalinya.

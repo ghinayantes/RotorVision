@@ -1,7 +1,10 @@
 gambar,metode,threshold,piksel_tepi,maks,ms,recall,presisi
-isoluminant.png,Sobel grayscale,60,0,0,0.32,0.00,0.00
-isoluminant.png,Sobel per-kanal,60,3424,255,0.98,1.00,1.00
+isoluminant.png,Sobel grayscale,60,0,0,0.38,0.00,0.00
+isoluminant.png,Sobel per-kanal,60,3424,255,1.80,1.00,1.00
+isoluminant.png,Rotor,60,1720,217,10.46,1.00,1.00
 isoluminant_noisy.png,Sobel grayscale,60,0,39,0.33,0.00,0.00
-isoluminant_noisy.png,Sobel per-kanal,60,3511,255,0.97,1.00,0.99
-paper.png,Sobel grayscale,60,4712,255,0.34,1.00,1.00
-paper.png,Sobel per-kanal,60,4896,255,0.97,1.00,1.00
+isoluminant_noisy.png,Sobel per-kanal,60,3511,255,1.02,1.00,0.99
+isoluminant_noisy.png,Rotor,60,1712,236,9.64,1.00,1.00
+paper.png,Sobel grayscale,60,4712,255,0.32,1.00,1.00
+paper.png,Sobel per-kanal,60,4896,255,1.00,1.00,1.00
+paper.png,Rotor,60,0,55,9.51,0.00,0.00

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RotorVision</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>RotorVision</h1>
+    <p>Mencari batas benda pada gambar kamera dengan memanfaatkan warna</p>
+  </header>
+
+  <p class="alert" id="alert" role="alert" hidden></p>
+
+  <main class="layout">
+    <section class="views" aria-label="Tampilan kamera">
+      <figure class="glass view">
+        <img src="/stream/utama" alt="Gambar kamera dengan garis batas benda">
+        <figcaption>
+          <strong>Kamera</strong>
+          <span>Garis putih menandai batas benda. Garis hijau menandai benda berbentuk segi empat.</span>
+        </figcaption>
+      </figure>
+      <div class="view-row">
+        <figure class="glass view">
+          <img src="/stream/tepi" alt="Peta tepi">
+          <figcaption>
+            <strong>Peta tepi</strong>
+            <span>Bagian putih adalah tempat warna berubah tajam.</span>
+          </figcaption>
+        </figure>
+        <figure class="glass view">
+          <img src="/stream/rotor" alt="Hasil putaran rotor">
+          <figcaption>
+            <strong>Hasil rotor</strong>
+            <span>Bidang berwarna rata menjadi abu-abu. Batas antar-warna tetap berwarna.</span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <aside class="sidebar" aria-label="Pengaturan dan informasi">
+      <section class="glass panel">
+        <h2>Metode</h2>
+        <div class="segmented" id="methods" role="radiogroup" aria-label="Metode deteksi tepi"></div>
+        <dl class="info" id="method-info"></dl>
+      </section>
+
+      <section class="glass panel">
+        <div class="row">
+          <h2><label for="threshold">Batas kekuatan tepi</label></h2>
+          <output id="threshold-value" for="threshold">60</output>
+        </div>
+        <input type="range" id="threshold" min="0" max="255" value="60">
+        <p class="hint">Nilai yang lebih kecil membuat perubahan warna yang lemah turut dianggap sebagai tepi.</p>
+      </section>
+
+      <section class="glass panel">
+        <h2>Hasil deteksi</h2>
+        <p class="summary" id="summary">Menunggu gambar dari kamera.</p>
+        <ol class="objects" id="objects"></ol>
+        <dl class="stats">
+          <div><dt>Objek</dt><dd id="stat-objects">0</dd></div>
+          <div><dt>Segi empat</dt><dd id="stat-quads">0</dd></div>
+          <div><dt>Waktu proses</dt><dd><span id="stat-ms">0</span> ms</dd></div>
+          <div><dt>Gambar per detik</dt><dd id="stat-fps">0</dd></div>
+        </dl>
+      </section>
+
+      <section class="glass panel">
+        <h2>Catatan</h2>
+        <p class="hint">Program ini mendeteksi tepi, yaitu lokasi tempat warna berubah secara tajam.
+          Program tidak mengenali jenis objek. Garis hijau hanya menunjukkan bahwa suatu kontur
+          dapat disederhanakan menjadi bangun dengan empat titik sudut.</p>
+        <button class="button" id="snapshot" type="button">Simpan gambar</button>
+        <p class="hint" id="snapshot-msg" aria-live="polite"></p>
+      </section>
+    </aside>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

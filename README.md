@@ -3,8 +3,17 @@
 Demo deteksi tepi citra berwarna dari webcam untuk makalah Aljabar Linier dan Geometri
 (topik: aljabar geometri dan rotor, penerapan pada deteksi tepi citra berwarna).
 
-Webcam ditampilkan sebagai mirror. Program menggambar garis putih di sekeliling objek
-dan menandai bentuk segi empat (misalnya kertas).
+Program berjalan sebagai halaman web lokal. Webcam ditampilkan sebagai mirror dengan garis
+putih di sekeliling objek dan garis hijau pada bentuk segi empat (misalnya kertas).
+Sidebar menjelaskan metode yang dipakai, rujukannya, dan objek yang terdeteksi.
+
+Tiga metode dibandingkan:
+
+| Metode | Peran | Yang dilihat |
+|---|---|---|
+| Sobel grayscale | baseline | perubahan kecerahan saja |
+| Sobel per-kanal | pembanding | perubahan di kanal R, G, B secara terpisah |
+| Rotor | metode utama | perubahan warna, dengan warna sebagai satu vektor 3D |
 
 ## Instalasi
 
@@ -20,15 +29,42 @@ pip install -r requirements.txt
 python main.py
 ```
 
-| Tombol | Fungsi |
-|---|---|
-| `q` / `Esc` | keluar |
-| `m` | ganti metode deteksi tepi |
-| `e` | tampil/sembunyikan jendela peta tepi |
-| `d` | cetak info kontur ke terminal, simpan `debug_edges.png` & `debug_frame.png` |
-
-Slider **Threshold** di jendela utama mengatur sensitivitas tepi.
+Browser terbuka otomatis di http://127.0.0.1:8000. Tekan `Ctrl+C` di terminal untuk berhenti.
 Di Mac, beri izin kamera untuk Terminal/IDE di System Settings > Privacy & Security > Camera.
+
+Halaman berisi:
+
+- **Kamera**: garis batas objek dan nomor objek.
+- **Peta tepi**: piksel yang kekuatan tepinya di atas batas, dari metode yang dipilih.
+- **Hasil rotor**: keluaran konvolusi rotor; warna seragam jadi abu-abu, batas antarwarna
+  tetap berwarna (seperti Fig. 4 Mishra dkk. 2008).
+- **Sidebar**:
+  - pilihan metode beserta prinsip kerja, informasi yang digunakan, keterbatasan, dan rujukan;
+  - slider batas kekuatan tepi (threshold);
+  - ringkasan hasil deteksi, daftar objek, waktu proses, dan gambar per detik;
+  - tombol simpan gambar ke `docs/snapshots/`.
+
+## Metode rotor
+
+Dasar metodenya adalah Bayro-Corrochano & Flores (2002). Implementasi mengikuti rumus di
+Mishra dkk. (EUSIPCO 2008, Sec. 7.1) dan Mishra dkk. (Electronics 2015, Sec. 4):
+
+1. Tiap piksel adalah vektor warna c = (r, g, b).
+2. Rotor R = cos(π/4) + n sin(π/4), dengan n = (1,1,1)/√3 (sumbu abu-abu).
+   R c R̃ memutar komponen kroma sejauh +90°, R̃ c R sejauh −90°.
+3. Mask 3×3: baris atas diputar dengan R, baris bawah dengan R̃, baris tengah nol,
+   skala 1/6. Mask vertikal didapat dengan menukar baris dan kolom.
+4. Warna seragam saling menghapus dan jatuh di sumbu abu-abu. Batas warna menyisakan kroma.
+
+Paper tidak memberi rumus kekuatan tepi. Program ini memakai panjang komponen kroma hasil
+konvolusi (dikali 2), digabung arah horizontal dan vertikal. Sesuai paper, batas yang
+hanya berbeda kecerahan (misalnya hitam-putih) tidak terdeteksi.
+
+Uji rumus (eq. 3, 5 paper 2008) dan perilaku detektor:
+
+```
+python -m pytest
+```
 
 ## Eksperimen
 
@@ -61,19 +97,34 @@ hanya muncul untuk gambar uji sintetis. Threshold diambil dari `DEFAULT_THRESH` 
 
 Hasil tersimpan di `docs/results.csv` dan `docs/compare_<nama>.png`.
 
+Hasil saat ini (threshold 60):
+
+| Gambar | Sobel grayscale | Sobel per-kanal | Rotor |
+|---|---|---|---|
+| `isoluminant.png` | recall 0.00 | recall 1.00 | recall 1.00 |
+| `isoluminant_noisy.png` | recall 0.00 | recall 1.00, presisi 0.99 | recall 1.00, presisi 1.00 |
+| `paper.png` | recall 1.00 | recall 1.00 | recall 0.00 (kekuatan maks 55) |
+| waktu per gambar | ~0.3 ms | ~1 ms | ~10 ms |
+
+Rotor gagal di `paper.png` karena batas kertas putih dan meja cokelat lebih banyak berbeda
+kecerahan daripada warna.
+
 ## Struktur
 
 ```
-main.py                titik masuk
+main.py                titik masuk (server web)
 rotoredge/
   config.py            konstanta (resolusi, ambang luas kontur)
   camera.py            webcam
   shapes.py            threshold, kontur, deteksi segi empat
+  ga.py                rotor aljabar geometri (quaternion)
+  pipeline.py          frame -> tepi -> kontur -> gambar beranotasi + daftar objek
   detectors/           satu file per metode deteksi tepi
     sobel_gray.py      baseline: Sobel pada grayscale
     sobel_channel.py   pembanding: Sobel per kanal B, G, R
-    rotor.py           metode rotor (belum diimplementasi)
-  ui/                  panel status, pipeline, pixel inspector (menyusul)
+    rotor.py           metode utama: konvolusi rotor (Mishra dkk.)
+  web/                 server Flask + halaman HTML/CSS/JS (tema gelap, gaya kaca)
+tests/                 uji rotor terhadap rumus paper
 experiments/
   make_test_images.py  pembuat gambar uji sintetis
   compare.py           pembanding metode (tabel + gambar)
@@ -83,5 +134,24 @@ docs/                  hasil eksperimen untuk makalah
 
 ## Menambah metode baru
 
-Buat `rotoredge/detectors/<nama>.py` berisi `detect(frame_bgr) -> peta tepi uint8`,
-lalu daftarkan di `rotoredge/detectors/__init__.py`. Tombol `m` dan `compare.py` otomatis mengenalinya.
+Buat `rotoredge/detectors/<nama>.py` berisi:
+
+- `detect(frame_bgr) -> peta tepi uint8`
+- `INFO`: penjelasan untuk sidebar dengan kunci `ringkas` (prinsip kerja), `melihat`
+  (informasi yang digunakan), `kelemahan` (keterbatasan), dan `sumber` (daftar rujukan)
+
+Lalu daftarkan di `rotoredge/detectors/__init__.py`. Halaman web dan `compare.py` otomatis
+mengenalinya.
+
+## Rujukan
+
+- Bayro-Corrochano, E., & Flores, S. (2002). Color Edge Detection Using Rotors. Dalam
+  L. Dorst, C. Doran, & J. Lasenby (Ed.), *Applications of Geometric Algebra in Computer
+  Science and Engineering* (hlm. 333–339). Birkhäuser.
+- Mishra, B., Wilson, P., & Al-Hashimi, B. M. (2008). Advancement in Color Image Processing
+  Using Geometric Algebra. *Prosiding EUSIPCO 2008*.
+- Mishra, B., Wilson, P., & Wilcock, R. (2015). A Geometric Algebra Co-Processor for Color
+  Edge Detection. *Electronics, 4*(1), 94–117.
+- Koschan, A., & Abidi, M. (2005). Detection and Classification of Edges in Color Images.
+  *IEEE Signal Processing Magazine, 22*(1).
+- Sobel, I., & Feldman, G. (1968). A 3×3 Isotropic Gradient Operator for Image Processing.

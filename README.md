@@ -4,16 +4,18 @@ Demo deteksi tepi citra berwarna dari webcam untuk makalah Aljabar Linier dan Ge
 (topik: aljabar geometri dan rotor, penerapan pada deteksi tepi citra berwarna).
 
 Program berjalan sebagai halaman web lokal. Webcam ditampilkan sebagai mirror dengan garis
-putih di sekeliling objek dan garis hijau pada bentuk segi empat (misalnya kertas).
+putih di sekeliling objek dan garis hijau pada bentuk segi empat (misalnya kertas). Segi empat
+terbesar juga diluruskan dengan homografi, seperti aplikasi pemindai dokumen.
 Sidebar menjelaskan metode yang dipakai, rujukannya, dan objek yang terdeteksi.
 
-Tiga metode dibandingkan:
+Empat metode dibandingkan:
 
 | Metode | Peran | Yang dilihat |
 |---|---|---|
 | Sobel grayscale | baseline | perubahan kecerahan saja |
 | Sobel per-kanal | pembanding | perubahan di kanal R, G, B secara terpisah |
 | Rotor | metode utama | perubahan warna, dengan warna sebagai satu vektor 3D |
+| Rotor + kecerahan | gabungan | nilai terbesar dari rotor dan Sobel grayscale: perubahan warna dan kecerahan |
 
 ## Instalasi
 
@@ -38,6 +40,7 @@ Halaman berisi:
 - **Peta tepi**: piksel yang kekuatan tepinya di atas batas, dari metode yang dipilih.
 - **Hasil rotor**: keluaran konvolusi rotor; warna seragam jadi abu-abu, batas antarwarna
   tetap berwarna (seperti Fig. 4 Mishra dkk. 2008).
+- **Segi empat diluruskan**: segi empat hijau terbesar dipetakan ke persegi panjang tegak.
 - **Sidebar**:
   - pilihan metode beserta prinsip kerja, informasi yang digunakan, keterbatasan, dan rujukan;
   - slider batas kekuatan tepi (threshold);
@@ -60,7 +63,22 @@ Paper tidak memberi rumus kekuatan tepi. Program ini memakai panjang komponen kr
 konvolusi (dikali 2), digabung arah horizontal dan vertikal. Sesuai paper, batas yang
 hanya berbeda kecerahan (misalnya hitam-putih) tidak terdeteksi.
 
-Uji rumus (eq. 3, 5 paper 2008) dan perilaku detektor:
+## Deteksi segi empat dan koreksi perspektif
+
+1. Peta tepi diberi threshold dan didilasi, lalu kontur dicari dengan hierarki dua tingkat
+   (`RETR_CCOMP`). Lubang di dalam kontur ikut diambil kalau kontur luarnya bukan segi empat,
+   sehingga benda di dalam benda lain tetap ditemukan.
+2. Kontur disederhanakan dengan Douglas-Peucker. Poligon cembung bersudut empat = segi empat.
+3. Sudut segi empat terbesar diperhalus dengan `cv2.cornerSubPix` (kontur dari peta tepi yang
+   didilasi berada beberapa piksel di luar benda).
+4. Homografi H (3×3) dari empat sudut ke persegi panjang dihitung dengan DLT: tiap pasangan
+   titik memberi dua persamaan linear homogen, sistem `A h = 0` (8×9) diselesaikan dengan SVD
+   (vektor singular dari nilai singular terkecil), dengan normalisasi Hartley. Hasilnya sama
+   dengan `cv2.getPerspectiveTransform`. Lihat `rotoredge/homography.py`.
+
+## Uji
+
+Uji rumus (eq. 3, 5 paper 2008), perilaku detektor, homografi, dan deteksi segi empat:
 
 ```
 python -m pytest
@@ -74,6 +92,7 @@ Bandingkan semua metode pada gambar statis:
 python experiments/make_test_images.py   # buat gambar uji (sekali)
 python experiments/compare.py            # semua gambar di assets/
 python experiments/compare.py foto.jpg   # gambar tertentu
+python experiments/quad_eval.py          # akurasi sudut segi empat + pelurusan
 ```
 
 Gambar uji:
@@ -97,17 +116,23 @@ hanya muncul untuk gambar uji sintetis. Threshold diambil dari `DEFAULT_THRESH` 
 
 Hasil tersimpan di `docs/results.csv` dan `docs/compare_<nama>.png`.
 
+`quad_eval.py` mengukur, untuk kertas di `paper.png` dan kotak abu-abu di gambar isoluminan,
+apakah segi empat ditemukan, rata-rata galat keempat sudut (piksel), dan persen isi benda pada
+hasil pelurusan. Hasil: `docs/results_quad.csv` dan `docs/rectified.png`.
+
 Hasil saat ini (threshold 60):
 
-| Gambar | Sobel grayscale | Sobel per-kanal | Rotor |
-|---|---|---|---|
-| `isoluminant.png` | recall 0.00 | recall 1.00 | recall 1.00 |
-| `isoluminant_noisy.png` | recall 0.00 | recall 1.00, presisi 0.99 | recall 1.00, presisi 1.00 |
-| `paper.png` | recall 1.00 | recall 1.00 | recall 0.00 (kekuatan maks 55) |
-| waktu per gambar | ~0.3 ms | ~1 ms | ~10 ms |
+| Gambar | Sobel grayscale | Sobel per-kanal | Rotor | Rotor + kecerahan |
+|---|---|---|---|---|
+| `isoluminant.png` | recall 0.00 | recall 1.00 | recall 1.00 | recall 1.00 |
+| `isoluminant_noisy.png` | recall 0.00 | recall 1.00, presisi 0.99 | recall 1.00, presisi 1.00 | recall 1.00, presisi 1.00 |
+| `paper.png` | recall 1.00 | recall 1.00 | recall 0.00 (kekuatan maks 55) | recall 1.00 |
+| galat sudut kertas | 0.6 px | 0.6 px | tidak ditemukan | 0.6 px |
+| galat sudut kotak abu-abu | tidak ditemukan | 5.0 px | 3.6 px | 3.6 px |
+| waktu per gambar | ~0.3 ms | ~1 ms | ~10 ms | ~11 ms |
 
 Rotor gagal di `paper.png` karena batas kertas putih dan meja cokelat lebih banyak berbeda
-kecerahan daripada warna.
+kecerahan daripada warna. Metode gabungan menutup celah itu.
 
 ## Struktur
 
@@ -116,18 +141,21 @@ main.py                titik masuk (server web)
 rotoredge/
   config.py            konstanta (resolusi, ambang luas kontur)
   camera.py            webcam
-  shapes.py            threshold, kontur, deteksi segi empat
+  shapes.py            threshold, kontur, uji segi empat
+  homography.py        homografi DLT + SVD, penghalusan sudut, pelurusan segi empat
   ga.py                rotor aljabar geometri (quaternion)
   pipeline.py          frame -> tepi -> kontur -> gambar beranotasi + daftar objek
   detectors/           satu file per metode deteksi tepi
     sobel_gray.py      baseline: Sobel pada grayscale
     sobel_channel.py   pembanding: Sobel per kanal B, G, R
     rotor.py           metode utama: konvolusi rotor (Mishra dkk.)
+    rotor_gray.py      gabungan: maksimum rotor dan Sobel grayscale
   web/                 server Flask + halaman HTML/CSS/JS (tema gelap, gaya kaca)
-tests/                 uji rotor terhadap rumus paper
+tests/                 uji rotor terhadap rumus paper, homografi, dan segi empat
 experiments/
   make_test_images.py  pembuat gambar uji sintetis
   compare.py           pembanding metode (tabel + gambar)
+  quad_eval.py         akurasi sudut segi empat dan hasil pelurusan
 assets/                gambar uji; gt/ berisi kunci jawaban batas
 docs/                  hasil eksperimen untuk makalah
 ```
@@ -155,3 +183,5 @@ mengenalinya.
 - Koschan, A., & Abidi, M. (2005). Detection and Classification of Edges in Color Images.
   *IEEE Signal Processing Magazine, 22*(1).
 - Sobel, I., & Feldman, G. (1968). A 3×3 Isotropic Gradient Operator for Image Processing.
+- Hartley, R., & Zisserman, A. (2004). *Multiple View Geometry in Computer Vision* (2nd ed.).
+  Cambridge University Press. (homografi, DLT ternormalisasi)

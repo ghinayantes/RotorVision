@@ -59,9 +59,24 @@ Mishra dkk. (EUSIPCO 2008, Sec. 7.1) dan Mishra dkk. (Electronics 2015, Sec. 4):
    skala 1/6. Mask vertikal didapat dengan menukar baris dan kolom.
 4. Warna seragam saling menghapus dan jatuh di sumbu abu-abu. Batas warna menyisakan kroma.
 
+Perkalian sandwich bersifat linear, jadi dihitung sekali sebagai matriks ortogonal 3×3
+M_R = nnᵀ + [n]× (rumus Rodrigues untuk putaran 90°). Konvolusi rotor menjadi dua jumlah baris
+(`cv2.filter2D`) lalu satu perkalian matriks per piksel (`cv2.transform`).
+
 Paper tidak memberi rumus kekuatan tepi. Program ini memakai panjang komponen kroma hasil
-konvolusi (dikali 2), digabung arah horizontal dan vertikal. Sesuai paper, batas yang
-hanya berbeda kecerahan (misalnya hitam-putih) tidak terdeteksi.
+konvolusi (dikali 2), digabung arah horizontal dan vertikal. Dari bentuk matriksnya, kekuatan
+tepi arah horizontal sama dengan E_h = ‖P(μ_atas − μ_bawah)‖, dengan P = I − nnᵀ proyeksi ke
+bidang kroma dan μ rata-rata warna baris atas dan bawah. Akibatnya, sesuai paper, batas yang
+hanya berbeda kecerahan (misalnya hitam-putih) tidak terdeteksi: selisih warnanya sejajar n,
+sehingga proyeksinya nol.
+
+## Metode gabungan
+
+Sobel grayscale buta terhadap selisih warna di ruang nol luma ℓᵀ = (0.299, 0.587, 0.114),
+yaitu sebuah bidang (contoh: merah-hijau isoluminan). Rotor buta terhadap selisih di span(n),
+yaitu sebuah garis (perubahan kecerahan saja). Keduanya hanya beririsan di vektor nol: jika
+Δ = k(1, 1, 1) dengan k ≠ 0, maka ℓᵀΔ = k ≠ 0. Karena itu "Rotor + kecerahan" mengambil
+`max(rotor, Sobel grayscale)` per piksel dan melihat semua batas.
 
 ## Deteksi segi empat dan koreksi perspektif
 
@@ -76,9 +91,15 @@ hanya berbeda kecerahan (misalnya hitam-putih) tidak terdeteksi.
    (vektor singular dari nilai singular terkecil), dengan normalisasi Hartley. Hasilnya sama
    dengan `cv2.getPerspectiveTransform`. Lihat `rotoredge/homography.py`.
 
+Penghalusan sudut memakai gradien kecerahan. Pada sudut isoluminan (kotak abu-abu di antara
+merah dan hijau) tidak ada gradien kecerahan, jadi sudut yang bergeser lebih jauh dari jendela
+pencarian dikembalikan ke posisi semula. Galat sudutnya tetap beberapa piksel.
+
+![Kontur dan hasil pelurusan](docs/rectified.png)
+
 ## Uji
 
-Uji rumus (eq. 3, 5 paper 2008), perilaku detektor, homografi, dan deteksi segi empat:
+18 uji: rumus (eq. 3, 5 paper 2008), perilaku detektor, homografi, dan deteksi segi empat:
 
 ```
 python -m pytest
@@ -93,6 +114,7 @@ python experiments/make_test_images.py   # buat gambar uji (sekali)
 python experiments/compare.py            # semua gambar di assets/
 python experiments/compare.py foto.jpg   # gambar tertentu
 python experiments/quad_eval.py          # akurasi sudut segi empat + pelurusan
+python experiments/timing.py             # waktu per frame 1280×720 (median 100 run)
 ```
 
 Gambar uji:
@@ -129,10 +151,13 @@ Hasil saat ini (threshold 60):
 | `paper.png` | recall 1.00 | recall 1.00 | recall 0.00 (kekuatan maks 55) | recall 1.00 |
 | galat sudut kertas | 0.6 px | 0.6 px | tidak ditemukan | 0.6 px |
 | galat sudut kotak abu-abu | tidak ditemukan | 5.0 px | 3.6 px | 3.6 px |
-| waktu per gambar | ~0.3 ms | ~1 ms | ~10 ms | ~11 ms |
+| galat sudut kotak abu-abu (noise) | tidak ditemukan | 4.3 px | 3.3 px | 3.3 px |
+| waktu deteksi per gambar 640×360 | ~0.3 ms | ~1 ms | ~10 ms | ~10 ms |
+| waktu seluruh pipeline per frame 1280×720 | ~11 ms | ~12 ms | ~20 ms | ~21 ms |
 
 Rotor gagal di `paper.png` karena batas kertas putih dan meja cokelat lebih banyak berbeda
-kecerahan daripada warna. Metode gabungan menutup celah itu.
+kecerahan daripada warna. Metode gabungan menutup celah itu. Tanpa `cornerSubPix`, galat
+sudut kertas 5.0 px; penghalusan sudut dan pelurusan menambah sekitar 0.4 ms per frame.
 
 ## Struktur
 
@@ -156,8 +181,9 @@ experiments/
   make_test_images.py  pembuat gambar uji sintetis
   compare.py           pembanding metode (tabel + gambar)
   quad_eval.py         akurasi sudut segi empat dan hasil pelurusan
+  timing.py            waktu proses per frame 1280×720 tiap metode
 assets/                gambar uji; gt/ berisi kunci jawaban batas
-docs/                  hasil eksperimen untuk makalah
+docs/                  hasil eksperimen untuk makalah (results*.csv, compare_*.png, rectified.png)
 ```
 
 ## Menambah metode baru

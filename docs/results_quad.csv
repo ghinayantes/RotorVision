@@ -1,0 +1,13 @@
+gambar,metode,segi_empat,galat_sudut_px,ukuran_lurus,isi_persen
+paper.png,Sobel grayscale,ya,0.6,352x253,99.1
+paper.png,Sobel per-kanal,ya,0.6,352x253,99.1
+paper.png,Rotor,tidak,-,-,-
+paper.png,Rotor + kecerahan,ya,0.6,352x253,99.1
+isoluminant.png,Sobel grayscale,tidak,-,-,-
+isoluminant.png,Sobel per-kanal,ya,5.0,173x133,100.0
+isoluminant.png,Rotor,ya,3.6,175x135,100.0
+isoluminant.png,Rotor + kecerahan,ya,3.6,175x135,100.0
+isoluminant_noisy.png,Sobel grayscale,tidak,-,-,-
+isoluminant_noisy.png,Sobel per-kanal,ya,4.3,174x134,99.9
+isoluminant_noisy.png,Rotor,ya,3.3,176x135,100.0
+isoluminant_noisy.png,Rotor + kecerahan,ya,3.3,176x135,100.0

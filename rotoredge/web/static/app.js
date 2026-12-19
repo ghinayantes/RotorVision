@@ -48,8 +48,12 @@ function summarize(s) {
   }
   let text = `Terdeteksi ${n} objek dengan batas yang jelas.`;
   if (q) text += ` ${q === 1 ? "Satu" : `Sebanyak ${q}`} di antaranya berbentuk segi empat, misalnya kertas, buku, atau layar.`;
+  if (q) text += " Segi empat terbesar ditampilkan lurus di panel \"Segi empat diluruskan\".";
   if (s.method === "Rotor") {
     text += " Metode rotor hanya peka terhadap perbedaan warna, sehingga batas antara hitam dan putih tidak ditampilkan.";
+  }
+  if (s.method === "Rotor + kecerahan") {
+    text += " Metode gabungan menangkap perubahan warna dan perubahan kecerahan sekaligus.";
   }
   if (s.method === "Sobel grayscale") {
     text += " Metode ini hanya mengukur perubahan kecerahan, sehingga dua warna dengan kecerahan yang sama tidak dapat dibedakan.";

@@ -74,7 +74,7 @@ h1, h2, p, dl, dd { margin: 0; }
 }
 
 .views { display: grid; gap: var(--gap); align-content: start; }
-.view-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+.view-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--gap); }
 
 .view { margin: 0; padding: 8px; }
 .view img {

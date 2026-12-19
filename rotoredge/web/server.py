@@ -2,7 +2,7 @@
 
 Endpoint:
   GET  /                  halaman utama
-  GET  /stream/<nama>     video MJPEG: utama | tepi | rotor
+  GET  /stream/<nama>     video MJPEG: utama | tepi | rotor | lurus
   GET  /api/state         statistik terakhir, daftar objek, metode, penjelasan
   POST /api/settings      {"method": ..., "threshold": ...}
   POST /api/snapshot      simpan gambar saat ini ke docs/snapshots/
@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 import cv2
+import numpy as np
 from flask import Flask, Response, jsonify, request, send_from_directory
 
 from .. import config
@@ -22,7 +23,18 @@ from ..pipeline import process
 
 STATIC = Path(__file__).parent / "static"
 SNAPSHOTS = Path(__file__).resolve().parents[2] / "docs" / "snapshots"
-STREAMS = ("utama", "tepi", "rotor")
+STREAMS = ("utama", "tepi", "rotor", "lurus")
+
+
+def _placeholder(text, w=640, h=360):
+    img = np.zeros((h, w, 3), np.uint8)
+    size = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.8, 2)[0]
+    cv2.putText(img, text, ((w - size[0]) // 2, (h + size[1]) // 2),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.8, (170, 170, 170), 2)
+    return img
+
+
+NO_QUAD = _placeholder("Belum ada segi empat")
 
 
 class Engine:
@@ -57,7 +69,8 @@ class Engine:
                 with self.lock:
                     method, thresh = self.method, self.threshold
                 r = process(frame, method, thresh)
-                images = {"utama": r.annotated, "tepi": r.edges, "rotor": r.rotor_view}
+                images = {"utama": r.annotated, "tepi": r.edges, "rotor": r.rotor_view,
+                          "lurus": r.rectified if r.rectified is not None else NO_QUAD}
                 jpegs = {k: cv2.imencode(".jpg", v, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
                          for k, v in images.items()}
                 now = time.perf_counter()

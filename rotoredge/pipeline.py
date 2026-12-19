@@ -1,4 +1,7 @@
-"""Satu langkah pemrosesan: frame -> peta tepi -> kontur -> gambar beranotasi + daftar objek."""
+"""Satu langkah pemrosesan: frame -> peta tepi -> kontur -> gambar beranotasi + daftar objek.
+
+Segi empat terbesar juga diluruskan dengan homografi (lihat homography.py).
+"""
 import time
 from dataclasses import dataclass, field
 
@@ -8,6 +11,7 @@ import numpy as np
 from . import config
 from .detectors import METHODS
 from .detectors import rotor
+from .homography import rectify, refine_corners
 from .shapes import find_shapes, is_quad
 
 WHITE = (255, 255, 255)
@@ -21,6 +25,8 @@ class Result:
     rotor_view: np.ndarray      # keluaran konvolusi rotor berwarna (resolusi proses)
     ms: float                   # waktu deteksi tepi + kontur
     objects: list = field(default_factory=list)
+    rectified: np.ndarray = None    # segi empat terbesar yang sudah diluruskan, None kalau tidak ada
+    quad: np.ndarray = None         # 4 titik sudut segi empat terbesar (koordinat frame asli)
 
 
 def process(frame, method, thresh):
@@ -36,12 +42,16 @@ def process(frame, method, thresh):
     out = frame.copy()
     line_w = max(2, w // 400)
     objects = []
+    best_quad = None
     for c in sorted(contours, key=cv2.contourArea, reverse=True):
         big = (c * scale).astype(np.int32)
         cv2.drawContours(out, [big], -1, WHITE, line_w)
         quad, approx = is_quad(c)
         if quad:
-            cv2.polylines(out, [(approx * scale).astype(np.int32)], True, GREEN, line_w + 1)
+            corners = (approx.reshape(4, 2) * scale).astype(np.float32)
+            cv2.polylines(out, [corners.astype(np.int32)], True, GREEN, line_w + 1)
+            if best_quad is None:          # kontur diurutkan dari yang terluas
+                best_quad = corners
         x, y, bw, bh = cv2.boundingRect(big)
         n = len(objects) + 1
         cv2.putText(out, str(n), (x + 6, y + 28), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 0), 5)
@@ -55,7 +65,11 @@ def process(frame, method, thresh):
             "posisi": _position(x + bw / 2, y + bh / 2, w, h),
         })
 
-    return Result(out, binary, rotor.visualize(small), ms, objects)
+    rectified = None
+    if best_quad is not None:
+        best_quad = refine_corners(frame, best_quad, win=max(7, int(7 * scale)))
+        rectified = rectify(frame, best_quad)[0]
+    return Result(out, binary, rotor.visualize(small), ms, objects, rectified, best_quad)
 
 
 def _position(cx, cy, w, h):

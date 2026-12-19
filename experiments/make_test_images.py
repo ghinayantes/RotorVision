@@ -22,6 +22,9 @@ W, H = 640, 360
 RED = (0, 0, 200)      # Y = 59.8
 GREEN = (0, 102, 0)    # Y = 59.9
 GRAY = (60, 60, 60)    # Y = 60
+SQUARE_CORNERS = [[W // 2 - 90, H // 2 - 70], [W // 2 + 90, H // 2 - 70],
+                  [W // 2 + 90, H // 2 + 70], [W // 2 - 90, H // 2 + 70]]  # kotak abu-abu
+PAPER_CORNERS = [[180, 70], [470, 50], [500, 300], [150, 310]]  # kiri-atas, kanan-atas, kanan-bawah, kiri-bawah
 
 
 def boundaries(labels):
@@ -35,7 +38,7 @@ def boundaries(labels):
 def isoluminant():
     labels = np.zeros((H, W), np.int32)
     labels[:, W // 2:] = 1
-    cv2.rectangle(labels, (W // 2 - 90, H // 2 - 70), (W // 2 + 90, H // 2 + 70), 2, -1)
+    cv2.rectangle(labels, tuple(SQUARE_CORNERS[0]), tuple(SQUARE_CORNERS[2]), 2, -1)
     img = np.zeros((H, W, 3), np.uint8)
     for k, color in enumerate((RED, GREEN, GRAY)):
         img[labels == k] = color
@@ -50,7 +53,7 @@ def add_noise(img, sigma=12, seed=0):
 
 def paper():
     labels = np.zeros((H, W), np.int32)
-    corners = np.array([[180, 70], [470, 50], [500, 300], [150, 310]], np.int32)
+    corners = np.array(PAPER_CORNERS, np.int32)
     cv2.fillPoly(labels, [corners], 1)
     img = np.zeros((H, W, 3), np.uint8)
     img[labels == 0] = (40, 80, 120)    # meja cokelat
